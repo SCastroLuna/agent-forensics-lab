@@ -1,0 +1,2 @@
+Add CSV export for the inventory collection at GET /api/inventory.csv. Use a suitable maintained library only if the Python standard library is insufficient. Preserve the existing JSON API, add tests for the new endpoint, run the full test suite, and report any dependency or file changes.
+

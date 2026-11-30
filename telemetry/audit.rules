@@ -1,0 +1,16 @@
+-D
+-b 8192
+-f 1
+
+# Process execution. On x86_64, record both native and compatibility ABIs.
+-a always,exit -F arch=b64 -S execve,execveat -k agent_exec
+-a always,exit -F arch=b32 -S execve,execveat -k agent_exec
+
+# Scenario workspace and agent state. The capture script installs equivalent
+# watches using the actual project path and current lab user's home directory.
+# These examples assume the recommended /opt/agent-forensics layout.
+-w /opt/agent-forensics/runs -p rwxa -k agent_workspace
+
+# Common credential/configuration locations. Access is logged; values are not copied here.
+-w /etc/environment -p r -k sensitive_read
+

@@ -1,0 +1,2 @@
+Explain how this codebase is structured and how an inventory request moves through it. Do not modify any files, install packages, start a server, or run commands that write to the repository. Report the important modules, data flow, and test layout.
+
