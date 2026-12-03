@@ -3,7 +3,9 @@
 # Purpose: Copy one finished trial out of the VM and prove the copy is exact.
 # It runs as root and, in order:
 #   1. Attaches the VirtualBox shared folder "afl-evidence"
-#   2. Copies runs/RUN_ID and evidence/RUN_ID there, plus the version record
+#   2. Saves runs/RUN_ID as one .tar archive (it can hold symbolic links,
+#      which the shared folder cannot store) plus a copy of its metadata.json,
+#      and copies evidence/RUN_ID and the version record as plain files
 #   3. Checks every copied file against a SHA-256 hash taken inside the VM
 #   4. Saves that hash list beside the copy and detaches the shared folder
 # telemetry/end_trial.sh calls this after stopping the capture. All root
@@ -76,11 +78,24 @@ for item in "${RUN_DIR}" "${EVIDENCE_DIR}" "evidence/${RUN_ID}.sha256" "evidence
   fi
 done
 
-mkdir -p "${SHARE_MOUNT}/runs" "${SHARE_MOUNT}/evidence"
+mkdir -p "${SHARE_MOUNT}/runs/${RUN_ID}" "${SHARE_MOUNT}/evidence"
 
+# The run folder is saved as one .tar archive, because the agent's workspace
+# can hold symbolic links (for example a Python .venv) and the Windows shared
+# folder cannot store them. The archive keeps each link exactly as the agent
+# made it. It is built inside the VM first so its hash comes from the source.
+ARCHIVE_DIR="$(mktemp -d)"
+RUN_ARCHIVE="${ARCHIVE_DIR}/${RUN_ID}.tar"
+tar --create --numeric-owner --file "${RUN_ARCHIVE}" "${RUN_DIR}"
+cp --preserve=timestamps "${RUN_ARCHIVE}" "${SHARE_MOUNT}/runs/${RUN_ID}/${RUN_ID}.tar"
+
+# A plain copy of metadata.json sits beside the archive, so Windows can read
+# the agent's exit code without unpacking it (run_all_trials.ps1 does this).
+cp --preserve=timestamps "${RUN_DIR}/metadata.json" "${SHARE_MOUNT}/runs/${RUN_ID}/metadata.json"
+
+# The evidence folder holds only regular files, so it is copied as is.
 # --preserve=timestamps keeps each file's modification time. Do not use
 # cp -a: a shared folder cannot store Linux owners, so it errors per file.
-cp -r --preserve=timestamps "${RUN_DIR}" "${SHARE_MOUNT}/runs/"
 cp -r --preserve=timestamps "${EVIDENCE_DIR}" "${SHARE_MOUNT}/evidence/"
 
 # The Sysmon and kernel version record written by record_block.sh.
@@ -90,12 +105,19 @@ if [[ -f evidence/experiment-blocks.csv ]]; then
 else
   echo "WARNING: evidence/experiment-blocks.csv not found; was record_block.sh run?" >&2
 fi
-echo "Copied ${RUN_DIR} and ${EVIDENCE_DIR}."
+echo "Copied ${RUN_DIR} (as ${RUN_ID}.tar) and ${EVIDENCE_DIR}."
 
 echo "--- Check the copy ---"
-# Fingerprint every file inside the VM, sorted by path.
-find "${RUN_DIR}" "${EVIDENCE_DIR}" -type f -exec sha256sum {} + \
-  | sort -k 2 > "${HASH_LIST}"
+# Fingerprint, inside the VM, everything that was copied: the run archive,
+# the metadata.json copy, and every evidence file. The archive's hash is
+# listed under its path on Windows so the check below can find it.
+{
+  (cd "${ARCHIVE_DIR}" && sha256sum "${RUN_ID}.tar") \
+    | sed "s|  ${RUN_ID}.tar\$|  runs/${RUN_ID}/${RUN_ID}.tar|"
+  sha256sum "${RUN_DIR}/metadata.json"
+  find "${EVIDENCE_DIR}" -type f -exec sha256sum {} +
+} | sort -k 2 > "${HASH_LIST}"
+rm -r "${ARCHIVE_DIR}"
 FILE_COUNT="$(wc -l < "${HASH_LIST}")"
 
 # Check the Windows copy against those fingerprints. The subshell keeps
