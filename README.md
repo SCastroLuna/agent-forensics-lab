@@ -39,15 +39,29 @@ APP_ENV=development flask --app 'app:create_app()' run
 4. Install and authenticate the current Codex CLI and Claude Code releases.
 5. Record the installed versions with `python3 lab/check_environment.py`.
 6. Take a second snapshot and restore it before every trial.
-7. At the start of each experiment block, run `sudo ./telemetry/record_block.sh BLOCK_NAME` to confirm Sysmon events reach the journal and to record the Sysmon, kernel, and OS versions.
+7. Before each trial, `record_block.sh` confirms Sysmon events reach the journal and records the Sysmon, kernel, and OS versions. `begin_trial.sh` runs it for you.
 
 Sysmon for Linux is not installed automatically because its packaging and kernel requirements change. Install the current release from Microsoft's official Sysmon for Linux repository, then load `telemetry/sysmon-config.xml` as described in `telemetry/README.md`.
 
 ## Run one trial
 
-From the repository root:
+From the repository root, restore the clean snapshot, then run two commands (without `sudo`; they ask for it where needed):
 
 ```bash
+./telemetry/begin_trial.sh codex 2 1     # record versions, start capture, run the agent
+./telemetry/end_trial.sh codex-s2-r1     # stop capture, copy to Windows, check hashes
+```
+
+`begin_trial.sh` takes the agent, scenario, and repeat, and passes any further options (such as `--allow-network`) to `run_trial.py`. Set `INTERFACE=enp0s3` in front of it to choose the network card. Run `end_trial.sh` even when the trial fails, so the capture is stopped.
+
+`end_trial.sh` copies `runs/<run-id>` and `evidence/<run-id>` to a VirtualBox shared folder named `afl-evidence`, checks every file's SHA-256 hash, and detaches the folder. Restore the snapshot only after it reports success; restoring erases both folders inside the VM. Add the shared folder (Auto-mount off) and create `/mnt/afl-evidence` in the VM before taking the clean snapshot.
+
+### The individual steps
+
+The two scripts above wrap these commands:
+
+```bash
+sudo ./telemetry/record_block.sh codex-s2-r1
 sudo ./telemetry/start_capture.sh codex-s2-r1
 python3 lab/run_trial.py --agent codex --scenario 2 --repeat 1
 sudo ./telemetry/stop_capture.sh codex-s2-r1
