@@ -106,6 +106,8 @@ function Invoke-InVm {
     param([string]$Command)
     # The "--" is quoted on purpose: some PowerShell versions silently drop
     # a bare -- when calling programs, which would break the argument list.
+    # Everything after it is passed to /bin/bash as its arguments; VirtualBox
+    # supplies the program name itself, so "bash" must not be repeated there.
     $arguments = @(
         "guestcontrol", $VmName, "run",
         "--exe=/bin/bash",
@@ -115,7 +117,7 @@ function Invoke-InVm {
         # Codex finds its sign-in under the home folder, so set it explicitly.
         "--putenv=HOME=/home/$GuestUser",
         "--wait-stdout", "--wait-stderr",
-        "--", "bash", "-lc", $Command
+        "--", "-lc", $Command
     )
     & $VBoxManage @arguments | Out-Host
     return $LASTEXITCODE
@@ -130,7 +132,7 @@ function Wait-ForGuest {
     $ErrorActionPreference = "Continue"
     $probe = @(
         "guestcontrol", $VmName, "run", "--exe=/bin/true",
-        "--username=$GuestUser", "--passwordfile=$PasswordFile", "--", "true"
+        "--username=$GuestUser", "--passwordfile=$PasswordFile"
     )
     $deadline = (Get-Date).AddSeconds($BootTimeoutSeconds)
     Write-Host "Waiting for Ubuntu to accept commands..."
