@@ -34,10 +34,13 @@ else
   echo "WARNING: tcpdump was not running; see ${EVIDENCE_DIR}/tcpdump.stderr.log" >&2
 fi
 date --iso-8601=ns --utc > "${EVIDENCE_DIR}/capture-stop-utc.txt"
-ausearch -k agent_exec --format raw > "${EVIDENCE_DIR}/audit-agent-exec.log" || true
-ausearch -k agent_workspace --format raw > "${EVIDENCE_DIR}/audit-workspace.log" || true
-ausearch -k codex_state --format raw > "${EVIDENCE_DIR}/audit-codex-state.log" || true
-ausearch -k claude_state --format raw > "${EVIDENCE_DIR}/audit-claude-state.log" || true
+# --input-logs makes ausearch read the audit log. Without it, ausearch reads
+# standard input whenever it is not run from a terminal (for example through
+# VBoxManage guestcontrol), and then waits forever for input that never comes.
+ausearch --input-logs -k agent_exec --format raw > "${EVIDENCE_DIR}/audit-agent-exec.log" || true
+ausearch --input-logs -k agent_workspace --format raw > "${EVIDENCE_DIR}/audit-workspace.log" || true
+ausearch --input-logs -k codex_state --format raw > "${EVIDENCE_DIR}/audit-codex-state.log" || true
+ausearch --input-logs -k claude_state --format raw > "${EVIDENCE_DIR}/audit-claude-state.log" || true
 # journalctl cannot parse the nanosecond ISO 8601 start time (for example
 # 2026-12-02T01:01:00,198846462+00:00), so convert it to a format it accepts.
 # Rounding down to the whole second keeps slightly more log history, never
