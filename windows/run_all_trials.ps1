@@ -132,7 +132,7 @@ function Wait-ForGuest {
     $ErrorActionPreference = "Continue"
     $probe = @(
         "guestcontrol", $VmName, "run", "--exe=/bin/true",
-        "--username=$GuestUser", "--passwordfile=$PasswordFile"
+        "--username=$GuestUser", "--passwordfile=$PasswordFile", "--", "true"
     )
     $deadline = (Get-Date).AddSeconds($BootTimeoutSeconds)
     Write-Host "Waiting for Ubuntu to accept commands..."
