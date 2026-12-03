@@ -56,6 +56,24 @@ From the repository root, restore the clean snapshot, then run two commands (wit
 
 `end_trial.sh` copies `runs/<run-id>` and `evidence/<run-id>` to a VirtualBox shared folder named `afl-evidence`, checks every file's SHA-256 hash, and detaches the folder. Restore the snapshot only after it reports success; restoring erases both folders inside the VM. Add the shared folder (Auto-mount off) and create `/mnt/afl-evidence` in the VM before taking the clean snapshot.
 
+### Run all 24 trials unattended (Windows)
+
+`windows/run_all_trials.ps1` repeats restore → begin → end for every trial from Windows through `VBoxManage`. It turns shared clipboard and drag-and-drop off after every restore, waits a fixed 10 seconds before stopping each capture, stops at the first failure, and skips trials already in `C:\afl-evidence`, so rerunning it resumes.
+
+One-time setup inside the VM, then retake the clean snapshot with the VM off:
+
+```bash
+sudo ./telemetry/allow_unattended.sh   # password-free sudo for the four capture scripts only
+```
+
+Then, in PowerShell on Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\windows\run_all_trials.ps1 -SnapshotName "<your clean snapshot>"
+```
+
+It asks for the VM user's password once (for `VBoxManage guestcontrol`) and deletes its temporary copy when it ends. Add `-Only codex-s1-r1` to run a single trial.
+
 ### The individual steps
 
 The two scripts above wrap these commands:
@@ -65,6 +83,7 @@ sudo ./telemetry/record_block.sh codex-s2-r1
 sudo ./telemetry/start_capture.sh codex-s2-r1
 python3 lab/run_trial.py --agent codex --scenario 2 --repeat 1
 sudo ./telemetry/stop_capture.sh codex-s2-r1
+sudo ./telemetry/export_trial.sh codex-s2-r1
 ```
 
 `start_capture.sh` records on the network interface of the default route. To choose one yourself, add its name as a second argument (for example `enp0s3`, the usual VirtualBox name; list them with `ip -br link`). Ubuntu does not normally use the name `eth0`.
