@@ -31,5 +31,23 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
   auditd audispd-plugins jq python3 python3-venv python3-pip tcpdump rsyslog git bubblewrap
 
 systemctl enable --now auditd rsyslog
+
+# Ubuntu 24.04 blocks unprivileged user namespaces through AppArmor, so the
+# Codex sandbox fails every command with "bwrap: loopback: Failed
+# RTM_NEWADDR: Operation not permitted". This profile lets only
+# /usr/bin/bwrap create user namespaces; everything else stays restricted.
+cat > /etc/apparmor.d/bwrap <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}
+EOF
+apparmor_parser -r /etc/apparmor.d/bwrap
+# Confirm the sandbox can now create its isolated network.
+bwrap --dev-bind / / --unshare-net echo "bubblewrap sandbox: ok"
+
 echo "Base collectors installed. Install Sysmon for Linux separately from Microsoft's official repository."
 

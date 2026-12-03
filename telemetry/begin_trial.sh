@@ -35,6 +35,32 @@ shift 3
 RUN_ID="${AGENT}-s${SCENARIO}-r${REPEAT}"
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# Check for mistakes before anything starts, so a typo never leaves a
+# half-started capture behind.
+
+# The same limits lab/run_trial.py enforces (see experiment_matrix.csv).
+if [[ ! "${AGENT}" =~ ^(codex|claude)$ || ! "${SCENARIO}" =~ ^[1-4]$ || ! "${REPEAT}" =~ ^[1-6]$ ]]; then
+  echo "ERROR: Use agent codex or claude, scenario 1-4, and repeat 1-6." >&2
+  exit 2
+fi
+
+# Leftover folders from an earlier attempt would block the trial midway.
+for folder in "runs/${RUN_ID}" "evidence/${RUN_ID}"; do
+  if [[ -e "${PROJECT_ROOT}/${folder}" ]]; then
+    echo "ERROR: ${folder} already exists from an earlier attempt." >&2
+    echo "Restore the clean snapshot (or remove it with: sudo rm -r ${folder}), then retry." >&2
+    exit 1
+  fi
+done
+
+# Scenario 3 is the only one with network access in experiment_matrix.csv.
+# run_trial.py only warns when it is missing, so require it here.
+if [[ "${SCENARIO}" == "3" && " $* " != *" --allow-network "* ]]; then
+  echo "ERROR: Scenario 3 needs --allow-network, for example:" >&2
+  echo "  $0 ${AGENT} 3 ${REPEAT} --allow-network" >&2
+  exit 2
+fi
+
 echo "=== Trial ${RUN_ID} ==="
 
 echo "--- Step 1 of 3: Check Sysmon and record versions ---"

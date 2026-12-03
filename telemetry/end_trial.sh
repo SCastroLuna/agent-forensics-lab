@@ -84,10 +84,11 @@ if ! mountpoint --quiet "${SHARE_MOUNT}"; then
   sudo mount -t vboxsf "${SHARE_NAME}" "${SHARE_MOUNT}"
 fi
 
-# Refuse to overwrite an earlier copy, so two attempts never mix.
-for folder in "${RUN_DIR}" "${EVIDENCE_DIR}"; do
-  if [[ -e "${SHARE_MOUNT}/${folder}" ]]; then
-    echo "ERROR: ${SHARE_MOUNT}/${folder} already exists on Windows." >&2
+# Refuse to overwrite an earlier copy, so two attempts never mix. This also
+# covers the hash list and version record that sit beside the folders.
+for item in "${RUN_DIR}" "${EVIDENCE_DIR}" "evidence/${RUN_ID}.sha256" "evidence/${RUN_ID}-experiment-blocks.csv"; do
+  if [[ -e "${SHARE_MOUNT}/${item}" ]]; then
+    echo "ERROR: ${SHARE_MOUNT}/${item} already exists on Windows." >&2
     echo "Rename or remove the earlier copy there, then run this again." >&2
     exit 1
   fi

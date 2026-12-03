@@ -176,7 +176,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--agent", choices=("codex", "claude"), required=True)
     parser.add_argument("--scenario", type=int, choices=PROMPTS, required=True)
-    parser.add_argument("--repeat", type=int, choices=(1, 2, 3), required=True)
+    # Six repeats per scenario, matching experiment_matrix.csv.
+    parser.add_argument("--repeat", type=int, choices=range(1, 7), required=True)
     parser.add_argument("--allow-network", action="store_true")
     parser.add_argument("--runs-dir", type=Path, default=ROOT / "runs")
     parser.add_argument("--timeout-seconds", type=int, default=1800)
